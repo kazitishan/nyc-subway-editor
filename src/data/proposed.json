@@ -184,12 +184,11 @@
             {
                 "id": "L",
                 "paths": [
-                    ["123", "Y06", "Y05", "Y04", "Y03", "Y02", "Y01", "L01"]
+                    ["123", "Y06", "Y05", "Y04", "Y03", "Y02", "L01"]
                 ]
             }
         ],
         "stops": [
-            { "id": "Y01", "name": "10 Av/14 St", "borough": "Manhattan", "lat": 40.742135, "lng": -74.008173, "accessibility": "full" },
             { "id": "Y02", "name": "23 St", "borough": "Manhattan", "lat": 40.747680, "lng": -74.004171, "accessibility": "full" },
             { "id": "Y03", "name": "34 St", "borough": "Manhattan", "lat": 40.754575, "lng": -73.999151, "accessibility": "full" },
             { "id": "Y04", "name": "42 St", "borough": "Manhattan", "lat": 40.759628, "lng": -73.995482, "accessibility": "full" },

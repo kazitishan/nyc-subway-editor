@@ -124,7 +124,7 @@ A static Server Component. It renders the title, a subtitle, and two actions:
    - `legend = buildLegend(map)`: one row per color that has routes, in `map.colors` order, with de-duplicated bullets.
 3. **Renders:**
    - `<SubwayMap stops segments transfers boroughs />`, which fills the viewport (`h-dvh`).
-   - A floating **header** (top-left): a "← Back" link, the title, and a station count (`map.stations.length`: 445 for the base map, 452 with the Second Avenue Subway on, 450 with the IBX on, 452 with the Utica extension on, 448 with Red Hook on, 451 with Nostrand on, 449 with Flatbush on, 450 with Tenth Avenue on, 480 with all seven).
+   - A floating **header** (top-left): a "← Back" link, the title, and a station count (`map.stations.length`: 445 for the base map, 452 with the Second Avenue Subway on, 450 with the IBX on, 452 with the Utica extension on, 448 with Red Hook on, 451 with Nostrand on, 449 with Flatbush on, 449 with Tenth Avenue on, 479 with all seven).
    - A floating **Proposed Lines** panel (top-right, `w-64`): a native `<details>` that starts **collapsed**. Its `+` icon rotates to `×` when open. It has one **controlled** checkbox per key of `proposed.json`, in file order. Toggling a box adds or removes its name in `enabled`. Proposals with an empty `{}` value can be checked but change nothing. The panel sits at the top-right corner, clear of the zoom control at the bottom-right.
    - A floating **legend** (bottom-left): a native `<details open>`. Each row shows a color swatch followed by `next/image` bullets. It is built from the merged map, so a checked proposal's new routes (e.g. the teal **T** and the pink **IBX**) appear in it.
 
@@ -298,7 +298,7 @@ Note: the feature is named `"Bronx"`, but stops use `"The Bronx"`. Nothing joins
   "Redhook Extension":      { /* extends route W from R27, stops W01–W03 */ },
   "Nostrand Avenue Extension": { /* extends route 2 from 247, stops V01–V06 */ },
   "Flatbush Avenue Extension": { /* extends route 5 from 247, stops K01–K04 */ },
-  "Tenth Avenue Extension": { /* extends route L from 123 (72 St), infills the 7 at Y04, stops Y01–Y06 */ },
+  "Tenth Avenue Extension": { /* extends route L from 123 (72 St), infills the 7 at Y04, stops Y02–Y06 */ },
   "Queenslink": {}
 }
 ```
@@ -383,12 +383,12 @@ Ordering details:
 - Counts: Flatbush alone gives 449 stations, 500 stops, 509 segments, 48 transfer links. Utica + Flatbush gives 455 / 506 / 516 / 48. All six populated proposals give 475 / 549 / 558 / 71.
 
 **Tenth Avenue Extension data (L train, plus a new 7 stop):**
-- **No new route or color.** It adds a second path to the existing route `L`: `123 → Y06 → … → Y01 → L01`. `123` is 72 St on the 1/2/3, the new terminal. `L01` is 8 Av, the L's current western terminal. The path is written **into** `L01`, matching the L's existing direction (8 Av → Canarsie). With the extension on, 72 St shows bullets **1 2 3 L**.
-- 6 new stops, all in Manhattan (checked against `boroughs.json`): `Y01` 10 Av/14 St, `Y02` 23 St, `Y03` 34 St, `Y04` 42 St, `Y05` 50 St, `Y06` 57 St. Coordinates are user-supplied. The names were normalized to the map's MTA style ("23 St", not "23 street"). `accessibility: "full"` is the same assumption as above.
+- **No new route or color.** It adds a second path to the existing route `L`: `123 → Y06 → … → Y02 → L01`. `123` is 72 St on the 1/2/3, the new terminal. `L01` is 8 Av, the L's current western terminal. The path is written **into** `L01`, matching the L's existing direction (8 Av → Canarsie). With the extension on, 72 St shows bullets **1 2 3 L**.
+- 5 new stops, all in Manhattan (checked against `boroughs.json`): `Y02` 23 St, `Y03` 34 St, `Y04` 42 St, `Y05` 50 St, `Y06` 57 St. Coordinates are user-supplied. The names were normalized to the map's MTA style ("23 St", not "23 street"). `accessibility: "full"` is the same assumption as above. There is no `Y01`: a 10 Av/14 St stop was removed at the user's request, so the extension runs straight from 23 St into 8 Av.
 - **34 St → 7:** `Y03` joins station `471` (34 St–Hudson Yards, `726`), so the two are linked as a transfer.
 - **42 St → 7:** the 7 has no stop there today; it runs straight from `725` (Times Sq) to `726` (Hudson Yards). The proposal's `7` entry uses `"infill": [["725", "Y04", "726"]]`, so with the extension on the 7 path becomes `… 725 → Y04 → 726`. `Y04` is a **single stop served by both the 7 and the L** (bullets "7 L"), consistent with how Kings Plaza is handled. This is a modeling choice: the user asked for a new 7 station with a transfer, and gave no separate 7 coordinates. A separate 7 stop linked as a transfer would also work (new stop + infill it + a `stations` entry).
 - The `7` route entry is listed before `L`, so `Y04`'s bullets read "7 L".
-- Counts: Tenth Avenue alone gives 450 stations, 502 stops, 513 segments, 49 transfer links. All seven populated proposals give 480 / 555 / 566 / 72.
+- Counts: Tenth Avenue alone gives 449 stations, 501 stops, 512 segments, 49 transfer links. All seven populated proposals give 479 / 554 / 565 / 72.
 
 ### `public/` images
 
@@ -663,7 +663,7 @@ What exists vs. what the name "Editor" promises:
 11. **Offsets update only on `zoomend`.** During the zoom animation, lanes are scaled with the old offsets, then snap into place. This is expected.
 12. **Big payload:** the raw `map.json` (~145 KB), `proposed.json`, and `boroughs.json` (~164 KB) are all serialized into the page's RSC payload as `MapView` props. If these grow, consider simplifying the GeoJSON further or loading it from `/public`.
 13. **Proposal paths must list only the stops served** (see the service rule in [`proposed.json`](#proposedjson-and-applyproposals)). Putting a stop in a proposal path adds that route's bullet to the stop, even if it's an existing stop.
-14. **Proposal stop ids must not collide** with base stop ids (or each other). A duplicate id is silently skipped, and the route's path would then point at the existing stop. SAS uses `T01`–`T16`, IBX `X01`–`X18`, Utica `U01`–`U07`, Red Hook `W01`–`W03`, Nostrand `V01`–`V06` (`N` is taken by base stops), Flatbush `K01`–`K04`, and Tenth Avenue `Y01`–`Y06`; pick a distinct prefix for each new proposal.
+14. **Proposal stop ids must not collide** with base stop ids (or each other). A duplicate id is silently skipped, and the route's path would then point at the existing stop. SAS uses `T01`–`T16`, IBX `X01`–`X18`, Utica `U01`–`U07`, Red Hook `W01`–`W03`, Nostrand `V01`–`V06` (`N` is taken by base stops), Flatbush `K01`–`K04`, and Tenth Avenue `Y02`–`Y06` (`Y01` is unused); pick a distinct prefix for each new proposal.
 15. **Proposals are applied in file order**, so a later proposal can extend routes, stops, or stations added by an earlier one, but not the other way round.
 
 ---
