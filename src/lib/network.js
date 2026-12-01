@@ -2,6 +2,13 @@
 // track segments (with the line colors running on each), and transfer
 // connectors between stops in the same station.
 //
+// Output: { stops, routes, segments, transfers }
+//   stops[]:    { id, name, borough, lat, lng, bullets: [{ label, hex }], lines, accessibility,
+//                 accessibilityNote, transfers: [{ name, bullets }] }
+//   routes[]:   { id, bullet, hex }
+//   segments[]: { from, to, routes: [routeId], colors: [hex] }
+//   transfers[]: [stopIdA, stopIdB]
+//
 // Map document shape:
 //   colors:   [{ id, hex }]                        – order = left-to-right on shared track
 //   routes:   [{ id, bullet, name?, color, paths }] – paths are ordered stop ids along the track
@@ -10,8 +17,22 @@
 export function buildNetwork(map) {
   const colorHex = new Map(map.colors.map((c) => [c.id, c.hex]));
   const colorRank = new Map(map.colors.map((c, i) => [c.id, i]));
-  const bulletOf = new Map(map.routes.map((r) => [r.id, r.bullet]));
+  const routes = map.routes.map((r) => ({
+    id: r.id,
+    bullet: r.bullet,
+    hex: colorHex.get(r.color) ?? "#808183",
+  }));
+  const routeById = new Map(routes.map((r) => [r.id, r]));
   const stationOf = new Map(map.stations.flatMap((st) => st.stops.map((id) => [id, st])));
+
+  // Every line whose track runs through each stop (whether or not it stops).
+  const onTrack = new Map();
+  for (const route of map.routes) {
+    for (const id of route.paths.flat()) {
+      if (!onTrack.has(id)) onTrack.set(id, new Set());
+      onTrack.get(id).add(route.id);
+    }
+  }
 
   const stops = map.stops.map((s) => ({
     id: s.id,
@@ -19,8 +40,14 @@ export function buildNetwork(map) {
     borough: s.borough,
     lat: s.lat,
     lng: s.lng,
-    // Display labels; the three shuttles (GS, FS, H) all show the S bullet.
-    bullets: s.routes.map((r) => bulletOf.get(r) ?? r),
+    // Display bullets with their line color; the three shuttles (GS, FS, H)
+    // all show the S bullet.
+    bullets: s.routes
+      .map((r) => routeById.get(r))
+      .filter(Boolean)
+      .map((r) => ({ label: r.bullet, hex: r.hex })),
+    // Lines that stop here or run through here.
+    lines: [...new Set([...s.routes, ...(onTrack.get(s.id) ?? [])])],
     accessibility: s.accessibility === "none" ? null : s.accessibility,
     accessibilityNote: s.accessibilityNote ?? null,
   }));
@@ -37,15 +64,18 @@ export function buildNetwork(map) {
         const to = path[i];
         if (!byId.has(from) || !byId.has(to)) continue;
         const key = from < to ? `${from}|${to}` : `${to}|${from}`;
-        if (!segments.has(key)) segments.set(key, { from, to, colors: new Set() });
-        segments.get(key).colors.add(route.color);
+        if (!segments.has(key)) segments.set(key, { from, to, colors: new Set(), routes: [] });
+        const seg = segments.get(key);
+        seg.colors.add(route.color);
+        if (!seg.routes.includes(route.id)) seg.routes.push(route.id);
       }
     }
   }
 
-  const segmentList = [...segments.values()].map(({ from, to, colors }) => ({
+  const segmentList = [...segments.values()].map(({ from, to, colors, routes: segRoutes }) => ({
     from,
     to,
+    routes: segRoutes,
     colors: [...colors]
       .sort((a, b) => colorRank.get(a) - colorRank.get(b))
       .map((c) => colorHex.get(c)),
@@ -53,20 +83,10 @@ export function buildNetwork(map) {
 
   return {
     stops,
+    routes,
     segments: segmentList,
     transfers: buildTransferLinks(map.stations, byId),
   };
-}
-
-// Legend rows: route bullets grouped by line color, in the map's color order.
-// The three shuttles share the S bullet, so bullets are de-duplicated.
-export function buildLegend(map) {
-  return map.colors
-    .map((color) => ({
-      color: color.hex,
-      bullets: [...new Set(map.routes.filter((r) => r.color === color.id).map((r) => r.bullet))],
-    }))
-    .filter((g) => g.bullets.length);
 }
 
 // Stops in the same station are connected in-system. Give each stop the
@@ -74,13 +94,13 @@ export function buildLegend(map) {
 // Times Sq 1/2/3: N Q R W 7 S at "Times Sq-42 St", A C E at "42 St-Port Authority").
 function addStopTransfers(stops, byId, stations, stationOf) {
   for (const s of stops) {
-    const seen = new Set(s.bullets);
+    const seen = new Set(s.bullets.map((b) => b.label));
     const byName = new Map();
     for (const otherId of stationOf.get(s.id)?.stops ?? []) {
       const other = byId.get(otherId);
       if (!other || other === s) continue;
-      const bullets = other.bullets.filter((b) => !seen.has(b));
-      bullets.forEach((b) => seen.add(b));
+      const bullets = other.bullets.filter((b) => !seen.has(b.label));
+      bullets.forEach((b) => seen.add(b.label));
       if (!bullets.length) continue;
       if (!byName.has(other.name)) byName.set(other.name, []);
       byName.get(other.name).push(...bullets);
